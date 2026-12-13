@@ -45,7 +45,7 @@ def _run(command: list[str], deadline: float, *, capture: bool = False) -> bytes
         check=True,
         timeout=remaining,
         env={**os.environ, "OMP_THREAD_LIMIT": "1"},
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     return result.stdout or b""
 
