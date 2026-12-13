@@ -22,8 +22,7 @@ A professional, local-first reader with grounded Q&A:
 - No authentication — the API must stay bound to localhost (see SECURITY.md); an optional
   auth layer for LAN use is future work.
 
-- OCR for scanned/image-only PDFs is **not** included (they surface a clear message, never a
-  fabricated answer).
+- [Local OCR](ocr.md) is optional and off by default. It supports small image-only PDFs.
 - Word/DOCX files are opened via **extracted text**, not rendered with their native layout and
   styles (headings/tables/images are flattened). Native DOCX rendering is future work.
 - Annotations are app-level overlays; writing them back into the PDF is future work.
@@ -32,7 +31,7 @@ A professional, local-first reader with grounded Q&A:
 
 ## v0.2
 
-- OCR for scanned PDFs.
+- Broader OCR coverage, including documents with both scanned and searchable pages.
 - Real PDF annotation export (write highlights/comments into the PDF).
 - Flashcards + summary/study mode.
 - Collection-level Q&A (ask across a small local library).

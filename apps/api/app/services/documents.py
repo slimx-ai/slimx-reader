@@ -4,6 +4,7 @@ import hashlib
 
 from sqlmodel import Session
 
+from app.core.config import Settings
 from app.models.base import utcnow
 from app.models.document import Document, DocumentStatus
 from app.services.document_extraction import (
@@ -12,6 +13,7 @@ from app.services.document_extraction import (
     extract_pdf,
     extract_text,
 )
+from app.services.pdf_ocr import OCR_TEXT_SOURCE, recognize_pdf
 from app.storage import object_keys
 from app.storage.local_storage import LocalObjectStorage
 
@@ -24,6 +26,7 @@ def create_document(
     mime_type: str | None,
     data: bytes,
     title: str | None = None,
+    settings: Settings | None = None,
 ) -> Document:
     """Persist an uploaded document: store bytes, best-effort extract text + page count.
 
@@ -58,6 +61,15 @@ def create_document(
             extraction = extract_pdf(data)
             text = extraction.text
             doc.page_count = extraction.page_count
+            if (
+                settings is not None
+                and settings.enable_ocr
+                and not text.strip()
+                and extraction.page_count is not None
+            ):
+                text = recognize_pdf(data, extraction.page_count, settings)
+                if text.strip():
+                    doc.doc_metadata = {**doc.doc_metadata, "text_source": OCR_TEXT_SOURCE}
         except DocumentExtractionError as exc:
             text = ""
             doc.page_count = exc.page_count
