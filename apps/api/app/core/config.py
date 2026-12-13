@@ -64,6 +64,10 @@ class Settings(BaseSettings):
 
     # --- Document extraction ---
     pdf_max_pages: int = 500
+    enable_ocr: bool = False
+    ocr_pdftoppm_path: Path | None = None
+    ocr_tesseract_path: Path | None = None
+    ocr_tessdata_dir: Path | None = None
 
     @property
     def max_document_upload_bytes(self) -> int:

@@ -383,7 +383,7 @@ export function DocumentReader({ documentId }: { documentId: string }) {
           ) : (
             <div className="reader-no-text muted">
               No extractable text is available for this document
-              {isPdf ? ' — it may be scanned or image-only (OCR is planned).' : '.'}
+              {isPdf ? ' — it may be scanned or image-only. Check whether local OCR is available.' : '.'}
             </div>
           )}
         </main>

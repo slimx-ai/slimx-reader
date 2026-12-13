@@ -89,7 +89,13 @@ async def upload_document(
     # Hashing + extraction are CPU/IO-bound (a slow PDF can take up to the 30s extraction
     # timeout); run off the event loop so concurrent requests aren't stalled.
     doc = await run_in_threadpool(
-        create_document, session, storage, filename=filename, mime_type=file.content_type, data=data
+        create_document,
+        session,
+        storage,
+        filename=filename,
+        mime_type=file.content_type,
+        data=data,
+        settings=settings,
     )
     # Kick off indexing in the background (the worker drains the queue). If SlimX-RAG is down the
     # job parks as waiting_for_rag; the document is fully usable for reading/annotation meanwhile.
