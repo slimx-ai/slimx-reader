@@ -24,11 +24,12 @@ from app.core.redaction import redact_sensitive
 from app.models.base import utcnow
 from app.models.document import Document, DocumentIndexingStatus, DocumentStatus
 from app.models.indexing_job import IndexingJob
-from app.services.pdf_ocr import OCR_TEXT_SOURCE
+from app.services.pdf_ocr import OCR_NO_TEXT, OCR_TEXT_SOURCE
 from app.services.rag.base import RagAdapter
 from app.services.rag.contract import IndexResult
 from app.services.rag.errors import RagRequestError, RagUnavailable
 from app.services.rag.factory import describe_rag_status, get_rag_adapter
+from app.services.rag.fake_rag_adapter import FakeRagAdapter
 from app.storage.local_storage import LocalObjectStorage, StorageObjectMissing, get_storage
 
 _IN_FLIGHT = {
@@ -237,6 +238,9 @@ def _ingest(
     if doc.doc_metadata.get("text_source") == OCR_TEXT_SOURCE:
         recovered = _read_extracted_text(doc, storage)
         return adapter.index_document(document_id=doc.id, text=recovered, source_metadata=metadata)
+    if doc.doc_metadata.get(OCR_NO_TEXT) and isinstance(adapter, FakeRagAdapter):
+        # The in-memory adapter decodes file bytes without parsing the PDF.
+        raise _NoExtractableText()
     try:
         return adapter.index_file(
             document_id=doc.id,

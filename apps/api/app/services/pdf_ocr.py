@@ -14,6 +14,7 @@ from pathlib import Path
 from app.core.config import Settings
 
 OCR_TEXT_SOURCE = "ocr"
+OCR_NO_TEXT = "ocr_no_text"
 OCR_MAX_PAGES = 10
 OCR_RASTER_EDGE = 1800
 OCR_TIMEOUT_SECONDS = 20.0

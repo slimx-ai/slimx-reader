@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
@@ -11,9 +13,14 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject, NumberObject
+from sqlalchemy import text as sql
+from sqlmodel import Session
 
 from app.core.config import Settings, get_settings
+from app.db.session import get_engine
+from app.models.document import Document
 from app.services import documents, pdf_ocr
+from app.services.rag import indexing_service
 from app.services.rag.contract import IndexResult
 from app.services.rag.errors import RagRequestError
 from app.services.rag.fake_rag_adapter import FakeRagAdapter
@@ -99,13 +106,12 @@ def test_ocr_does_not_replace_native_text(
     file_ingest.assert_called_once()
 
 
-@pytest.mark.parametrize("recognized", [TEXT, ""])
-def test_ocr_upload_publishes_only_grounded_text(
-    rag_client: TestClient, monkeypatch: pytest.MonkeyPatch, recognized: str
+def test_ocr_upload_publishes_grounded_text(
+    rag_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("READER_ENABLE_OCR", "true")
     get_settings.cache_clear()
-    recognizer = Mock(return_value=recognized)
+    recognizer = Mock(return_value=TEXT)
     monkeypatch.setattr(documents, "recognize_pdf", recognizer)
     file_ingest = Mock(side_effect=RagRequestError("fixture rejects file", status_code=422))
     monkeypatch.setattr(FakeRagAdapter, "index_file", file_ingest)
@@ -114,14 +120,10 @@ def test_ocr_upload_publishes_only_grounded_text(
     assert recognizer.call_args.args[:2] == (data, 1)
     assert rag_client.get(f"/api/documents/{doc_id}/file").content == data
     content = rag_client.get(f"/api/documents/{doc_id}/content").json()
-    assert content["available"] is bool(recognized)
-    assert content["text"] == recognized
+    assert content["available"] is True
+    assert content["text"] == TEXT
     drive_indexing_worker()
     job = rag_client.get(f"/api/documents/{doc_id}/indexing-job").json()
-    if not recognized:
-        file_ingest.assert_called_once()
-        assert (job["status"], job["error_reason"]) == ("failed", "no_extractable_text")
-        return
     file_ingest.assert_not_called()
     assert job["status"] == "ready"
     assert job["chunk_count"] == 1
@@ -193,3 +195,78 @@ def test_local_ocr_uses_one_budget_and_cleans_temp_files(
     assert result == (TEXT if mode == "ok" else "")
     assert deltas == ([19.0] if mode == "no_image" else [19.0, 17.0])
     assert len(scratch) == 1 and not scratch[0].exists()
+
+
+def test_upload_ocr_does_not_block_a_second_sqlite_writer(
+    rag_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("READER_ENABLE_OCR", "true")
+    get_settings.cache_clear()
+    started = Event()
+    resume = Event()
+
+    def paused_ocr(*args: Any) -> str:
+        started.set()
+        assert resume.wait(timeout=10), "OCR fixture was not released"
+        return TEXT
+
+    monkeypatch.setattr(documents, "recognize_pdf", paused_ocr)
+    data = image_only_pdf()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(upload_pdf, rag_client, data)
+        try:
+            assert started.wait(timeout=8), "upload did not reach OCR"
+            assert not pending.done()
+            with Session(get_engine()) as writer:
+                writer.execute(sql("PRAGMA busy_timeout = 100"))
+                second = Document(
+                    title="Second write during OCR",
+                    filename="separate.txt",
+                    source_type="text",
+                    object_key="fictional/second",
+                )
+                writer.add(second)
+                writer.commit()
+                assert writer.get(Document, second.id) is not None
+            assert not pending.done(), "second write must finish before OCR resumes"
+        finally:
+            resume.set()
+        doc_id = pending.result(timeout=8)
+    assert rag_client.get(f"/api/documents/{doc_id}/content").json()["text"] == TEXT
+
+
+def test_empty_enabled_ocr_fails_with_the_original_fake_adapter(
+    rag_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("READER_ENABLE_OCR", "true")
+    get_settings.cache_clear()
+    monkeypatch.setattr(documents, "recognize_pdf", Mock(return_value=""))
+    data = image_only_pdf()
+    doc_id = upload_pdf(rag_client, data)
+    drive_indexing_worker()
+    job = rag_client.get(f"/api/documents/{doc_id}/indexing-job").json()
+    assert (job["status"], job["error_reason"]) == ("failed", "no_extractable_text")
+    assert rag_client.get(f"/api/documents/{doc_id}/content").json()["available"] is False
+    assert rag_client.get(f"/api/documents/{doc_id}/file").content == data
+
+
+def test_empty_enabled_ocr_keeps_file_ingest_available_to_real_adapters(
+    rag_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("READER_ENABLE_OCR", "true")
+    get_settings.cache_clear()
+    monkeypatch.setattr(documents, "recognize_pdf", Mock(return_value=""))
+    file_ingest = Mock(return_value=IndexResult(document_id="fixture", chunk_count=2))
+    text_ingest = Mock(side_effect=AssertionError("empty OCR has no text to submit"))
+    monkeypatch.setattr(
+        indexing_service,
+        "get_rag_adapter",
+        lambda _settings: SimpleNamespace(index_file=file_ingest, index_document=text_ingest),
+    )
+    data = image_only_pdf()
+    doc_id = upload_pdf(rag_client, data)
+    drive_indexing_worker()
+    job = rag_client.get(f"/api/documents/{doc_id}/indexing-job").json()
+    assert (job["status"], job["chunk_count"]) == ("ready", 2)
+    assert file_ingest.call_args.kwargs["data"] == data
+    text_ingest.assert_not_called()

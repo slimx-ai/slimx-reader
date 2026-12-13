@@ -13,7 +13,7 @@ from app.services.document_extraction import (
     extract_pdf,
     extract_text,
 )
-from app.services.pdf_ocr import OCR_TEXT_SOURCE, recognize_pdf
+from app.services.pdf_ocr import OCR_NO_TEXT, OCR_TEXT_SOURCE, recognize_pdf
 from app.storage import object_keys
 from app.storage.local_storage import LocalObjectStorage
 
@@ -46,16 +46,10 @@ def create_document(
         file_size=len(data),
         status=DocumentStatus.UPLOADING,
     )
-    session.add(doc)
-    session.flush()  # assign doc.id
-
-    original_key = object_keys.document_original_key(doc.id, filename)
-    storage.put_bytes(original_key, data)
-    doc.object_key = original_key
-
     # Best-effort text extraction — a failure here (e.g. scanned PDF) never blocks the upload;
     # the document still opens and indexing will report a precise reason later. PDFs are parsed
     # once, in a killable child process, yielding text AND page count (never in-process).
+    # Extract before flushing so SQLite's write lock is not held while OCR runs.
     if source_type == "pdf":
         try:
             extraction = extract_pdf(data)
@@ -73,11 +67,20 @@ def create_document(
         except DocumentExtractionError as exc:
             text = ""
             doc.page_count = exc.page_count
+        if settings is not None and settings.enable_ocr and not text.strip():
+            doc.doc_metadata = {**doc.doc_metadata, OCR_NO_TEXT: True}
     else:
         try:
             _, text = extract_text(filename, mime_type, data)
         except DocumentExtractionError:
             text = ""
+    session.add(doc)
+    session.flush()  # assign doc.id
+
+    original_key = object_keys.document_original_key(doc.id, filename)
+    storage.put_bytes(original_key, data)
+    doc.object_key = original_key
+
     if text.strip():
         text_key = object_keys.document_extracted_text_key(doc.id)
         storage.put_text(text_key, text)

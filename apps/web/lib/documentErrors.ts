@@ -52,7 +52,6 @@ const RECOVERY: Partial<Record<DocumentErrorCode, string>> = {
   unsupported_type: 'Supported types: PDF, DOCX, Markdown, TXT, and code/text files.',
   document_not_found: 'The file may have been removed — go back to the library.',
   no_extractable_text: 'This may be a scanned or image-only PDF. Check whether local OCR is available.',
-  no_indexed_ocr_text: 'OCR recovered text, but the index did not accept a searchable chunk.',
   storage_error: 'The stored file is unavailable — retry in a moment.',
   rag_disabled: 'Enable SlimX-RAG (READER_ENABLE_RAG=true) to index and ask over documents.',
   rag_unavailable: 'Start SlimX-RAG (docker compose -f docker-compose.rag.yml up) then retry.',
