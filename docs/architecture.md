@@ -1,8 +1,18 @@
 # Architecture
 
-SlimX Reader is a small two-app project (a Next.js web UI and a FastAPI local API) that
-orchestrates two SlimX ecosystem services: **SlimX-RAG** (knowledge engine) and **SlimX**
-(model execution).
+SlimX Reader shows and marks documents. One viewing engine does that work for three editions:
+
+| Edition | Where | Files and marks are kept by |
+|---|---|---|
+| Standalone | `apps/web` (Next.js) with `apps/api` (FastAPI) | The Reader's own API, on your computer |
+| Browser | `apps/web-lite` (Vite) | The browser itself (IndexedDB) |
+| Plugin | `apps/plugin` (Vite) | The application that shows it. The plugin keeps nothing |
+
+The engine is `apps/web/engine/`. It draws PDF, Markdown, text, HTML and CSV, finds saved marks again and turns
+a selection into something that can be saved. It never calls an API and does not know which edition it runs
+in. A `Mark` (`engine/marks.ts`) is the one form of a saved mark; each edition converts its own records.
+
+The rest of this page is about the standalone edition. For the plugin, see [integration.md](integration.md).
 
 ## Runtime shape
 
@@ -21,8 +31,9 @@ in v0.1; IDs are UUID strings so a workspace layer can be added later without a 
 
 ## Layering (strict)
 
-- `apps/web` — reading UX, annotation overlay, library, RAG inspection, export. Calls only the
-  Reader API. Never talks to SlimX-RAG directly.
+- `apps/web/engine/` — draws documents and marks. Imports nothing from the app or its API.
+- `apps/web` — library, comments, RAG inspection, export. Calls only the Reader API. Never talks to
+  SlimX-RAG directly.
 - `apps/api/app/api/routes_*.py` — **thin** routes: validate shape, resolve records, enforce the
   cloud-egress gate, call a service, return structured responses.
 - `apps/api/app/services/` — application behavior (document extraction, indexing lifecycle,
@@ -42,7 +53,8 @@ in v0.1; IDs are UUID strings so a workspace layer can be added later without a 
 ## Request flows
 
 - **Read a PDF:** the viewer streams bytes from `GET /api/documents/{id}/file` using HTTP range
-  requests (page 1 renders before the whole file downloads).
+  requests (page 1 renders before the whole file downloads). A piece that fails is tried once more and
+  then reported, never left as a blank page.
 - **Index:** upload enqueues an `IndexingJob`; a background worker runs
   `uploaded → extracting → chunking → embedding → indexing → ready`, preferring SlimX-RAG's
   page-aware `/api/index/file`. If SlimX-RAG is unreachable the job parks as `waiting_for_rag`.

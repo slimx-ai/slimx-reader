@@ -15,6 +15,9 @@ export async function createAnnotation(
   documentId: string,
   payload: AnnotationCreate,
 ): Promise<Annotation> {
+  const db = await getDb();
+  // The document may have been deleted in another tab.
+  if (!(await db.get('documents', documentId))) throw notFound('Document');
   const now = utcnow();
   const annotation: Annotation = {
     id: newId(),
@@ -31,7 +34,6 @@ export async function createAnnotation(
     created_at: now,
     updated_at: now,
   };
-  const db = await getDb();
   await db.put('annotations', annotation);
   return annotation;
 }

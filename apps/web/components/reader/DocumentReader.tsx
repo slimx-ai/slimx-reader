@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   askOverDocuments,
   createAnnotation,
@@ -19,6 +19,8 @@ import {
   listNotes,
   updateAnnotation,
 } from '../../lib/api';
+import { PLAIN_TEXT, PdfViewer, TextDocument } from '../../engine';
+import { toMark } from '../../lib/annotationMarks';
 import { classifyUploadError, type DocumentError } from '../../lib/documentErrors';
 import type {
   Annotation,
@@ -39,8 +41,6 @@ import { ChunkInspector } from '../rag/ChunkInspector';
 import { IndexStatusBadge } from '../rag/IndexStatusBadge';
 import { NotesPanel } from '../rag/NotesPanel';
 import { CommentLayer } from './CommentLayer';
-import { MarkdownReader } from './MarkdownReader';
-import { PdfViewer } from './PdfViewer';
 import { SelectionToolbar } from './SelectionToolbar';
 
 type Tab = 'ask' | 'chunks' | 'notes' | 'info';
@@ -55,6 +55,8 @@ export function DocumentReader({ documentId }: { documentId: string }) {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'document' | 'text'>('document');
   const [tab, setTab] = useState<Tab>('ask');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const marks = useMemo(() => annotations.map(toMark), [annotations]);
   const [chunkRefreshKey, setChunkRefreshKey] = useState(0);
   // Transient failure notice for actions (delete/save/export) — never takes over the page.
   const [actionError, setActionError] = useState<string | null>(null);
@@ -373,13 +375,21 @@ export function DocumentReader({ documentId }: { documentId: string }) {
       <div className="reader-body">
         <main className="reader-canvas">
           {isPdf && view === 'document' ? (
-            <PdfViewer url={documentFileUrl(documentId)} annotations={annotations} />
-          ) : content?.available ? (
-            <MarkdownReader
-              text={content.text}
-              sourceType={doc.source_type}
-              annotations={annotations}
+            <PdfViewer
+              source={documentFileUrl(documentId)}
+              marks={marks}
+              sidebarOpen={sidebarOpen}
+              onSidebar={setSidebarOpen}
             />
+          ) : content?.available ? (
+            <div className="reader-markdown" data-annotate="markdown">
+              <TextDocument
+                kind={doc.source_type === 'markdown' ? 'markdown' : 'text'}
+                text={content.text}
+                marks={marks}
+                options={PLAIN_TEXT}
+              />
+            </div>
           ) : (
             <div className="reader-no-text muted">
               No extractable text is available for this document

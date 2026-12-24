@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copyText } from '../../lib/clipboard';
 import type { AnnotationCreate } from '../../lib/types';
-import { HIGHLIGHT_COLORS } from '../../lib/highlightColors';
-import { readSelection, type SelectionInfo } from '../../lib/selection';
+import { HIGHLIGHT_COLORS, watchSelection, type TextSelection } from '../../engine';
+import { anchorOf } from '../../lib/annotationMarks';
 import { CommentComposer } from './CommentComposer';
 
 // Toolbar width used to decide whether it fits to the right of the selection or must flip left.
@@ -13,12 +13,11 @@ const TOOLBAR_W = 176;
 /**
  * A floating toolbar that appears beside a text selection inside the reader surface. It offers a row
  * of highlight colors (click a swatch to highlight in that color), one Comment/Ask entry, and Copy.
- * It reads the selection itself (pdf.js text layer or a `data-annotate="markdown"` container) and
- * hands a fully-formed annotation payload to `onCreate`.
+ * The engine reads the selection; this toolbar hands a fully-formed annotation payload to `onCreate`.
  *
  * Comment/Ask opens one composer with two intents: save as a comment, or ask a grounded question
  * whose Q&A stays anchored to the passage (an `ask_anchor` annotation — the reader runs the ask).
- * While composing, global mouseup/keyup are ignored so the composer stays put.
+ * While composing, a changed selection is ignored so the composer stays put.
  */
 export function SelectionToolbar({
   onCreate,
@@ -28,7 +27,7 @@ export function SelectionToolbar({
   /** When set (e.g. document not indexed yet), the composer's Ask is disabled with this tooltip. */
   askDisabledReason?: string | null;
 }) {
-  const [info, setInfo] = useState<SelectionInfo | null>(null);
+  const [info, setInfo] = useState<TextSelection | null>(null);
   const [mode, setMode] = useState<'actions' | 'compose'>('actions');
   // Read synchronously by the deferred selection handler so a just-clicked "Comment" isn't undone.
   const modeRef = useRef<'actions' | 'compose'>('actions');
@@ -38,29 +37,21 @@ export function SelectionToolbar({
     setMode(next);
   };
 
-  const refresh = useCallback((smooth: boolean) => {
-    // Defer a tick so the browser has committed the selection after mouseup/keyup.
-    window.setTimeout(() => {
-      if (modeRef.current === 'compose') return; // don't tear down an open composer
-      setInfo(readSelection({ smooth }));
-    }, 0);
-  }, []);
-
-  useEffect(() => {
-    // Mouse drags get smoothing (word-snap + paragraph containment); keyboard selections don't.
-    const onMouseUp = () => refresh(true);
-    const onKeyUp = () => refresh(false);
-    document.addEventListener('mouseup', onMouseUp);
-    document.addEventListener('keyup', onKeyUp);
-    return () => {
-      document.removeEventListener('mouseup', onMouseUp);
-      document.removeEventListener('keyup', onKeyUp);
-    };
-  }, [refresh]);
+  useEffect(
+    () =>
+      watchSelection(
+        () => document.querySelector<HTMLElement>('.reader-canvas :is(.pdf-viewer-page-wrap, [data-reader-text])'),
+        ({ selection }) => {
+          if (modeRef.current !== 'compose') setInfo(selection);
+        },
+        (target) => Boolean(target.closest('.selection-toolbar, .comment-composer')),
+      ),
+    [],
+  );
 
   if (!info) return null;
 
-  const { quote, rect, anchor } = info;
+  const { quote, box } = info;
 
   const dismiss = () => {
     setInfo(null);
@@ -68,21 +59,21 @@ export function SelectionToolbar({
   };
 
   const create = (type: AnnotationCreate['type'], body?: string, color?: string) => {
-    onCreate({ type, quote, body: body ?? null, color: color ?? null, ...anchor });
+    onCreate({ type, quote, body: body ?? null, color: color ?? null, ...anchorOf(info) });
     window.getSelection()?.removeAllRanges();
     dismiss();
   };
 
   // Place the toolbar to the right of the selection; flip left if it would overflow the viewport.
-  const fitsRight = rect.right + 8 + TOOLBAR_W <= window.innerWidth - 8;
+  const fitsRight = (box.left + box.width) + 8 + TOOLBAR_W <= window.innerWidth - 8;
   const left = fitsRight
-    ? rect.right + 8
-    : Math.max(8, rect.left - TOOLBAR_W - 8);
-  const top = Math.max(8, Math.min(rect.top, window.innerHeight - 120));
+    ? (box.left + box.width) + 8
+    : Math.max(8, box.left - TOOLBAR_W - 8);
+  const top = Math.max(8, Math.min(box.top, window.innerHeight - 120));
 
   if (mode === 'compose') {
-    const cTop = Math.min(rect.bottom + 8, window.innerHeight - 180);
-    const cLeft = Math.max(8, Math.min(rect.left, window.innerWidth - 320));
+    const cTop = Math.min((box.top + box.height) + 8, window.innerHeight - 180);
+    const cLeft = Math.max(8, Math.min(box.left, window.innerWidth - 320));
     return (
       <CommentComposer
         quote={quote}

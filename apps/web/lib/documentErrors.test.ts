@@ -1,34 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api/http';
-import { classifyPdfLoadError, classifyUploadError, describeDocumentError } from './documentErrors';
-
-describe('classifyPdfLoadError', () => {
-  it('detects a password-protected PDF', () => {
-    const e = classifyPdfLoadError({ name: 'PasswordException', message: 'No password given' });
-    expect(e.code).toBe('pdf_password_required');
-  });
-
-  it('detects an invalid PDF', () => {
-    const e = classifyPdfLoadError({ name: 'InvalidPDFException', message: 'bad header' });
-    expect(e.code).toBe('pdf_invalid');
-  });
-
-  it('detects a failed worker load', () => {
-    const e = classifyPdfLoadError({ message: 'Failed to load worker script' });
-    expect(e.code).toBe('pdf_worker_failed');
-    expect(e.retryable).toBe(true);
-  });
-
-  it('maps a 404 to document_not_found', () => {
-    const e = classifyPdfLoadError({ message: 'nope', status: 404 });
-    expect(e.code).toBe('document_not_found');
-  });
-
-  it('falls back to unknown', () => {
-    const e = classifyPdfLoadError(new Error('weird'));
-    expect(e.code).toBe('unknown');
-  });
-});
+import { classifyUploadError, describeDocumentError } from './documentErrors';
 
 describe('classifyUploadError', () => {
   it('flags a dropped fetch as a likely-size network failure', () => {

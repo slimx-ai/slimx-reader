@@ -21,13 +21,19 @@
       "react-dom/client": ["./node_modules/@types/react-dom/client"],
       "pdfjs-dist": ["./node_modules/pdfjs-dist"],
       "marked": ["./node_modules/marked"],
-      "dompurify": ["./node_modules/dompurify"]
+      "dompurify": ["./node_modules/dompurify"],
+      "highlight.js": ["./node_modules/highlight.js"],
+      "katex/contrib/auto-render": ["./node_modules/katex/types/contrib/auto-render.d.mts"],
+      "katex/*": ["./node_modules/katex/*"],
+      "mermaid": ["./node_modules/mermaid"]
     }
   },
   "include": [
     "src",
     "vite-plugins",
     "vite.config.ts",
+    "../web/engine/**/*.ts",
+    "../web/engine/**/*.tsx",
     "../web/components/**/*.ts",
     "../web/components/**/*.tsx",
     "../web/lib/**/*.ts"

@@ -18,7 +18,9 @@ code, not just aspirations.
    persisted error records, and every response returned to the frontend.
 7. **Careful key handling.** For v0.1, cloud keys come from environment variables. If UI-based
    secret entry is added later, keys stay local; OS keychain integration is on the roadmap.
-8. **Clear status.** The UI always shows whether you are in **Local mode** ("data stays on this
+8. **Documents do not call home.** Opening a document never contacts the addresses in it. A remote image is
+   replaced by a button, because loading it would tell its server that you opened the document.
+9. **Clear status.** The UI always shows whether you are in **Local mode** ("data stays on this
    machine") or **Cloud mode** ("selected context may leave this machine").
 
 ## How egress is blocked
@@ -37,9 +39,12 @@ egress). Blocked attempts return a clear, actionable error and never leak the pr
 
 | Action | Local mode (default) | Cloud mode (opt-in) |
 |---|---|---|
-| Reading / annotating | nothing leaves | nothing leaves |
+| Reading / annotating | nothing leaves; an image from another address loads only when you ask for it | same |
 | Indexing (embeddings) | local embedder (SlimX-RAG `hf`) | may use a cloud embedder if you configure one |
 | Retrieval | local vector index | local vector index |
 | Grounded answer generation | local model (Ollama/oai) | selected chunks sent to the chosen cloud model |
 
 If you enable cloud, you are responsible for the keys you configure and the data you choose to send.
+
+The browser edition also downloads its search model once from huggingface.co. That request carries no document
+content.

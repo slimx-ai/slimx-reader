@@ -12,3 +12,6 @@ and annotation rendering modules.
 Bundled third-party runtime dependencies retain their own licenses, notably:
   - pdf.js (pdfjs-dist) — Apache License 2.0, Mozilla Foundation
     (the pdf.js worker is served from the app itself; no CDN is used)
+  - KaTeX — MIT License, Khan Academy and contributors
+  - highlight.js — BSD 3-Clause License, Ivan Sagalaev and contributors
+  - Mermaid — MIT License, Knut Sveidqvist and contributors

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Annotation, AnnotationCreate, Note } from '../../lib/types';
-import { HIGHLIGHT_COLORS } from '../../lib/highlightColors';
+import { HIGHLIGHT_COLORS, MARKS_PAINTED_EVENT, markElements, marksAt } from '../../engine';
+import { markRef } from '../../lib/annotationMarks';
 import { CommentComposer } from './CommentComposer';
 
 // Width of an expanded card; the collapsed pins are much narrower and sit in the gutter.
@@ -16,10 +17,6 @@ type Placement = { left: number; cardLeft: number; items: Array<{ ann: Annotatio
 type MarkMenu = { ann: Annotation; x: number; y: number };
 type Composing = { source: Annotation; top: number; left: number };
 
-function firstId(value: string | null | undefined): string | null {
-  return value ? (value.split(/\s+/)[0] ?? null) : null;
-}
-
 /**
  * Google-Docs-style floating annotations beside the text. Comments AND anchored asks render as
  * collapsed gutter pins (💬 / ❓) that expand into a card: a comment card offers edit/delete; an ask
@@ -27,9 +24,7 @@ function firstId(value: string | null | undefined): string | null {
  * in-flight/failed state. Clicking a highlight opens a small toolbar to recolor, comment/ask on, or
  * delete it.
  *
- * Anchoring reuses the `data-annotation-ids` attribute already set on markdown `<mark>`s and PDF
- * overlay boxes. PDF overlay boxes are `pointer-events:none` (so they never block text selection), so
- * clicks on the PDF surface are hit-tested against the painted boxes by coordinate instead.
+ * The engine draws the marks and says where they are; this layer places its pins and cards by them.
  */
 export function CommentLayer({
   annotations,
@@ -78,7 +73,7 @@ export function CommentLayer({
 
     const raw: Array<{ ann: Annotation; top: number }> = [];
     for (const ann of pinned) {
-      const el = document.querySelector<HTMLElement>(`[data-annotation-ids~="${ann.id}"]`);
+      const el = markElements(canvas, markRef(ann))[0];
       if (!el) continue;
       const r = el.getBoundingClientRect();
       if (r.bottom < canvasRect.top || r.top > canvasRect.bottom) continue; // outside the viewport band
@@ -104,15 +99,12 @@ export function CommentLayer({
     schedule(); // second pass catches marks painted asynchronously after this render
     document.addEventListener('scroll', schedule, true);
     window.addEventListener('resize', schedule);
-    // Re-measure once the reader (re)paints its marks — markdown and PDF each signal after painting.
-    document.addEventListener('pdf-annotations-painted', schedule as EventListener);
-    document.addEventListener('reader-marks-painted', schedule as EventListener);
+    document.addEventListener(MARKS_PAINTED_EVENT, schedule);
     return () => {
       cancelAnimationFrame(rafRef.current);
       document.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', schedule);
-      document.removeEventListener('pdf-annotations-painted', schedule as EventListener);
-      document.removeEventListener('reader-marks-painted', schedule as EventListener);
+      document.removeEventListener(MARKS_PAINTED_EVENT, schedule);
     };
   }, [measure]);
 
@@ -125,27 +117,7 @@ export function CommentLayer({
       const selection = window.getSelection();
       if (selection && !selection.isCollapsed) return; // this was a drag-select, not a click
 
-      let id = firstId(
-        (event.target as HTMLElement).closest?.('[data-annotation-ids]')
-          ?.getAttribute('data-annotation-ids'),
-      );
-      if (!id) {
-        // PDF overlay boxes are click-through — hit-test the painted boxes by coordinate.
-        const boxes = canvas.querySelectorAll<HTMLElement>('.pdf-annotation[data-annotation-ids]');
-        for (const box of boxes) {
-          const r = box.getBoundingClientRect();
-          if (
-            event.clientX >= r.left &&
-            event.clientX <= r.right &&
-            event.clientY >= r.top &&
-            event.clientY <= r.bottom
-          ) {
-            id = firstId(box.getAttribute('data-annotation-ids'));
-            if (id) break;
-          }
-        }
-      }
-
+      const id = marksAt(canvas, event.clientX, event.clientY).marks[0]?.id;
       if (!id) {
         setActiveId(null);
         setMarkMenu(null);

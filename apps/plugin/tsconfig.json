@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "ES2022"],
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@engine": ["../web/engine/index.ts"],
+      "@engine/*": ["../web/engine/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
+      "react-dom/client": ["./node_modules/@types/react-dom/client"],
+      "pdfjs-dist": ["./node_modules/pdfjs-dist"],
+      "marked": ["./node_modules/marked"],
+      "dompurify": ["./node_modules/dompurify"],
+      "highlight.js": ["./node_modules/highlight.js"],
+      "katex/contrib/auto-render": ["./node_modules/katex/types/contrib/auto-render.d.mts"],
+      "katex/*": ["./node_modules/katex/*"],
+      "mermaid": ["./node_modules/mermaid"]
+    }
+  },
+  "include": ["src", "tests", "*.ts"],
+  "exclude": ["node_modules", "../web/**/*.test.ts", "../web/**/*.test.tsx"]
+}

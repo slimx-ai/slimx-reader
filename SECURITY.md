@@ -28,6 +28,13 @@ We aim to acknowledge reports within a few business days.
   before that data leaves the machine.
 - **Secret redaction.** Authorization headers, API keys, and tokens are redacted from logs,
   persisted error records, and any response returned to the frontend.
+- **Documents are untrusted.** Scripts, event handlers and frames in a Markdown or HTML document are
+  removed before it is drawn. An image from another address waits behind a button.
+- **The plugin runs in a locked frame.** An application that shows the Reader as a plugin puts it in a
+  sandboxed frame with an origin of its own and a content policy without network access. The frame cannot
+  read the application's cookies, storage or page, holds no credentials and stores nothing. Every file,
+  image and link goes through the application, which must check each request itself. See
+  [docs/integration.md](docs/integration.md).
 - **Local network trust.** SlimX-RAG, Ollama, and any OpenAI-compatible server are treated as
   local/internal services. Point them only at endpoints you control.
 

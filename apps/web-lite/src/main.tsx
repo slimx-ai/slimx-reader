@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@web/app/globals.css';
+import '@web/engine/reader.css';
 import './styles/lite.css';
 import { App } from './App';
 import { seedSampleDocument } from './db/seed';

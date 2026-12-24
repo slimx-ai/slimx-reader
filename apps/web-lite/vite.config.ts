@@ -19,7 +19,7 @@ export default defineConfig({
     alias: { '@web': path.resolve(HERE, '../web') },
     // Shared apps/web sources must NOT resolve these from apps/web/node_modules — a second React
     // instance breaks hooks, and a second pdfjs-dist would ignore the workerSrc set at boot.
-    dedupe: ['react', 'react-dom', 'pdfjs-dist', 'marked', 'dompurify'],
+    dedupe: ['react', 'react-dom', 'pdfjs-dist', 'marked', 'dompurify', 'highlight.js', 'katex', 'mermaid'],
   },
   server: {
     headers: isolationHeaders,

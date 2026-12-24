@@ -44,6 +44,12 @@ SlimX Reader is **not** "chat with your PDF." It is an **evidence-first reading 
 - **Export** your notes, highlights, comments, and citations to Markdown or JSON.
 - Everything works **locally by default** with Ollama/local models. Cloud is opt-in.
 
+It comes in three editions that share one viewing engine: the **standalone** app (below), a
+**[browser edition](#try-it-with-zero-install--slimx-reader-lite-fully-in-browser)** without any server, and a
+**plugin** that another application can show in a locked frame. See
+[docs/integration.md](docs/integration.md) for the plugin and
+[docs/upgrade-and-rollback.md](docs/upgrade-and-rollback.md) for changing its version.
+
 ## Why local-first
 
 Your documents and reading are yours. SlimX Reader runs entirely on your machine:
@@ -176,7 +182,7 @@ See [docs/roadmap.md](docs/roadmap.md) for what's next.
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), [docs/testing.md](docs/testing.md) and the
 [good first issues](https://github.com/slimx-ai/slimx-reader/labels/good%20first%20issue).
 
 ## License

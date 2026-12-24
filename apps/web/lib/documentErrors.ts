@@ -1,9 +1,9 @@
-// Typed, actionable errors for opening/serving documents & PDFs.
+// Typed, actionable errors of the library: uploads and API calls.
 //
-// Adapted from SlimX-AI ControlRoom's lib/documentErrors.ts (MIT). Maps both API errors (backend
-// `detail.code` from apps/api/app/api/document_errors.py) and in-browser pdf.js load errors to a
-// stable code + human message + recovery hint, so the UI shows something the user can act on
-// instead of a raw stack trace.
+// Adapted from SlimX-AI ControlRoom's lib/documentErrors.ts (MIT). Maps API errors (backend
+// `detail.code` from apps/api/app/api/document_errors.py) to a stable code + human message + recovery
+// hint, so the UI shows something the user can act on instead of a raw stack trace. Errors of the PDF
+// viewer itself are in engine/loadErrors.ts.
 
 export type DocumentErrorCode =
   // backend (mirror apps/api/app/api/document_errors.py::ErrorCode)
@@ -18,10 +18,7 @@ export type DocumentErrorCode =
   | 'cloud_egress_blocked'
   | 'model_unavailable'
   | 'bad_request'
-  // frontend-only (pdf.js / transport)
-  | 'pdf_worker_failed'
-  | 'pdf_password_required'
-  | 'pdf_invalid'
+  // the browser had no answer
   | 'network_failed'
   | 'timeout'
   | 'unknown';
@@ -58,9 +55,6 @@ const RECOVERY: Partial<Record<DocumentErrorCode, string>> = {
   cloud_egress_blocked:
     'Cloud is disabled. Use a local model, or set READER_ALLOW_CLOUD_PROVIDERS=true to opt in.',
   model_unavailable: 'Start Ollama and pull the model, or configure a local OpenAI-compatible server.',
-  pdf_worker_failed: 'Reload the page; if it persists, the PDF.js worker failed to load.',
-  pdf_password_required: 'This PDF is password-protected — remove the password and re-open.',
-  pdf_invalid: 'This file does not look like a valid PDF.',
   network_failed: 'Check that the SlimX Reader API is running, then retry.',
   timeout: 'The document took too long to load — retry, or open an optimized copy.',
 };
@@ -70,7 +64,6 @@ const RETRYABLE: Set<DocumentErrorCode> = new Set([
   'rag_unavailable',
   'network_failed',
   'timeout',
-  'pdf_worker_failed',
   'unknown',
 ]);
 
@@ -121,43 +114,6 @@ export function classifyUploadError(error: unknown, filename?: string): Document
     status,
     detail: raw,
   });
-}
-
-/** Classify an error thrown by pdf.js `getDocument().promise` while loading a served PDF. */
-export function classifyPdfLoadError(error: unknown): DocumentError {
-  const err = error as { name?: string; message?: string; status?: number };
-  const name = err?.name || '';
-  const raw = err?.message || String(error ?? '');
-  const status = typeof err?.status === 'number' ? err.status : undefined;
-
-  if (/PasswordException/i.test(name) || /password/i.test(raw)) {
-    return build('pdf_password_required', 'This PDF is password-protected.', { detail: raw });
-  }
-  if (/InvalidPDFException/i.test(name) || /invalid pdf/i.test(raw)) {
-    return build('pdf_invalid', 'This file could not be read as a PDF.', { detail: raw });
-  }
-  if (/worker/i.test(raw) && /(fail|load|import|fetch)/i.test(raw)) {
-    return build('pdf_worker_failed', 'The PDF viewer could not load its worker.', { detail: raw });
-  }
-  if (status === 413) {
-    return build('file_too_large', 'The PDF is larger than the current size limit.', {
-      status,
-      detail: raw,
-    });
-  }
-  if (status === 404 || /MissingPDFException/i.test(name)) {
-    return build('document_not_found', 'The document file could not be found in storage.', {
-      status,
-      detail: raw,
-    });
-  }
-  if (/timeout|timed out/i.test(raw)) {
-    return build('timeout', 'The PDF stream timed out while loading.', { detail: raw });
-  }
-  if (/failed to fetch|networkerror|load failed|fetch failed|network/i.test(raw)) {
-    return build('network_failed', 'The PDF could not be fetched from the server.', { detail: raw });
-  }
-  return build('unknown', 'Could not display this PDF.', { detail: raw });
 }
 
 function isKnownCode(code: string): code is DocumentErrorCode {
