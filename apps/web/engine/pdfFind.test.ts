@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { countMatches, findMatchRanges, normalizeForFind } from './pdfFind';
 
 describe('countMatches', () => {
-  it('counts case-insensitive, whitespace-normalized occurrences', () => {
+  it('counts every occurrence, whatever its case', () => {
     expect(countMatches('The cat sat on the mat', normalizeForFind('the'))).toBe(2);
     expect(countMatches('THE the ThE', normalizeForFind('the'))).toBe(3);
   });
 
-  it('matches across collapsed whitespace / line breaks', () => {
+  it('matches across line breaks and other whitespace', () => {
     expect(countMatches('a control-room\n   interface here', normalizeForFind('room interface'))).toBe(1);
   });
 

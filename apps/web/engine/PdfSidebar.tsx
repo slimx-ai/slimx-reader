@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-// Left navigation rail for the PDF viewer: page thumbnails and the document outline (bookmarks).
-// It reads everything from the pdf.js document proxy passed in (getPage/getOutline/getDestination/
-// getPageIndex), so it needs no pdfjs import of its own.
+// Navigation rail for the PDF viewer: page thumbnails and the document outline (bookmarks). It
+// reads everything from the pdf.js document proxy passed in (getPage/getOutline/getDestination/
+// getPageIndex), so it needs no pdfjs import of its own. Thumbnails render lazily as they scroll
+// into the rail (IntersectionObserver, eager fallback where IO is unavailable — jsdom) and are
+// scale-independent (fixed width), so main-view zoom never re-renders them.
 
 const THUMB_WIDTH = 140;
 
@@ -19,14 +22,15 @@ export function PdfSidebar({
   doc,
   numPages,
   currentPage,
-  onNavigate,
+  onNavigate
 }: {
-  doc: any;
+  doc: PDFDocumentProxy;
   numPages: number;
   currentPage: number;
   onNavigate: (page: number) => void;
 }) {
   const [tab, setTab] = useState<'thumbnails' | 'outline'>('thumbnails');
+  // undefined = loading, null = none.
   const [outline, setOutline] = useState<OutlineNode[] | null | undefined>(undefined);
   const thumbRootRef = useRef<HTMLDivElement | null>(null);
   const rendered = useRef<Set<number>>(new Set());
@@ -57,7 +61,7 @@ export function PdfSidebar({
 
     const renderThumb = async (n: number) => {
       if (rendered.current.has(n)) return;
-      rendered.current.add(n);
+      rendered.current.add(n); // mark before await so a re-fire during render is a no-op
       const holder = root.querySelector<HTMLElement>(`[data-thumb="${n}"]`);
       if (!holder) return;
       try {
@@ -85,7 +89,7 @@ export function PdfSidebar({
           if (e.isIntersecting) void renderThumb(Number((e.target as HTMLElement).dataset.thumb));
         }
       },
-      { root, rootMargin: '300px 0px' },
+      { root, rootMargin: '300px 0px' }
     );
     root.querySelectorAll<HTMLElement>('[data-thumb]').forEach((el) => observer.observe(el));
     return () => observer.disconnect();
@@ -94,9 +98,13 @@ export function PdfSidebar({
   // Keep the active thumbnail visible as the main view scrolls.
   useEffect(() => {
     if (tab !== 'thumbnails') return;
-    thumbRootRef.current
-      ?.querySelector(`[data-thumb="${currentPage}"]`)
-      ?.parentElement?.scrollIntoView({ block: 'nearest' });
+    // Not scrollIntoView: inside a frame it would move the page around the frame as well.
+    const root = thumbRootRef.current;
+    const thumb = root?.querySelector(`[data-thumb="${currentPage}"]`)?.parentElement;
+    if (!root || !thumb) return;
+    const [outer, inner] = [root.getBoundingClientRect(), thumb.getBoundingClientRect()];
+    if (inner.top < outer.top) root.scrollTop -= outer.top - inner.top;
+    else if (inner.bottom > outer.bottom) root.scrollTop += inner.bottom - outer.bottom;
   }, [currentPage, tab]);
 
   const goToDest = async (dest: unknown) => {
@@ -119,6 +127,7 @@ export function PdfSidebar({
           aria-selected={tab === 'thumbnails'}
           className={tab === 'thumbnails' ? 'active' : ''}
           title="Page thumbnails"
+          aria-label="Page thumbnails"
           onClick={() => setTab('thumbnails')}
         >
           ▦
@@ -129,6 +138,7 @@ export function PdfSidebar({
           aria-selected={tab === 'outline'}
           className={tab === 'outline' ? 'active' : ''}
           title="Document outline"
+          aria-label="Document outline"
           onClick={() => setTab('outline')}
         >
           ☰
@@ -168,7 +178,7 @@ export function PdfSidebar({
 
 function OutlineTree({
   nodes,
-  onSelect,
+  onSelect
 }: {
   nodes: OutlineNode[];
   onSelect: (dest: unknown) => void;

@@ -1,7 +1,4 @@
-// The highlight color palette, shared by the selection toolbar, the highlight recolor toolbar, and
-// both renderers (markdown <mark> and the PDF overlay). Annotations store the color *key* in their
-// `color` field (null = the default yellow); rendering resolves the key to concrete fills here so the
-// exact shades live in one place.
+// The colours of saved marks. A mark stores the key; the shades live only here.
 
 export type HighlightColorKey = 'yellow' | 'green' | 'blue' | 'pink' | 'orange';
 
@@ -10,7 +7,7 @@ export type HighlightColor = {
   label: string;
   swatch: string; // solid dot shown in the palette
   mark: string; // background for a markdown <mark>
-  pdf: string; // background for a PDF overlay box
+  pdf: string; // background for a PDF overlay box (tuned for mix-blend-mode: multiply)
 };
 
 export const HIGHLIGHT_COLORS: HighlightColor[] = [
@@ -20,8 +17,6 @@ export const HIGHLIGHT_COLORS: HighlightColor[] = [
   { key: 'pink', label: 'Pink', swatch: '#f45d9c', mark: 'rgba(244, 93, 156, 0.28)', pdf: 'rgba(244, 93, 156, 0.5)' },
   { key: 'orange', label: 'Orange', swatch: '#f5843c', mark: 'rgba(245, 132, 60, 0.32)', pdf: 'rgba(245, 132, 60, 0.5)' },
 ];
-
-export const DEFAULT_HIGHLIGHT_COLOR: HighlightColorKey = 'yellow';
 
 const BY_KEY = new Map<string, HighlightColor>(HIGHLIGHT_COLORS.map((c) => [c.key, c]));
 
