@@ -12,6 +12,7 @@ A professional, local-first reader with grounded Q&A:
   "context used" panel.
 - Save chunks/answers as evidence/notes; export notes/annotations/citations to Markdown/JSON.
 - Ollama/local by default; cloud opt-in and off by default.
+- A plugin edition, so that another application can show the Reader ([integration.md](integration.md)).
 
 ### Known limitations
 
@@ -48,6 +49,5 @@ A professional, local-first reader with grounded Q&A:
 ## v0.4
 
 - Desktop packaging (Tauri or Electron).
-- Plugin API.
 - Optional agents for reading plans.
 - Multi-document literature-review mode.
