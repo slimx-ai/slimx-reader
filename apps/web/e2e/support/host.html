@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Host</title>
+<style>html, body { margin: 0; height: 100% } iframe { display: block; border: 0; width: 100%; height: 100% }</style>
+<script>
+  // The host's half of the contract, as small as it can be. Tests read `sent` and change `answer`.
+  const host = {
+    sent: [], file: new ArrayBuffer(0), sessionId: crypto.randomUUID(), documentKey: '', scroll: 'reader',
+    answer({ action, args }) {
+      if (action === 'bytes.read') return { data: { bytes: this.file.slice(args.start, args.end) } };
+      return { data: {} };
+    },
+    say(type, payload, envelope = {}) {
+      this.port.postMessage({ apiVersion: 1, sessionId: this.sessionId, type, payload: { documentKey: this.documentKey, ...payload }, ...envelope });
+    },
+    result(requestId, answer) {
+      const payload = answer.data ? { requestId, ok: true, data: answer.data } : { requestId, ok: false, message: 'Refused.', ...answer };
+      this.port.postMessage({ apiVersion: 1, sessionId: this.sessionId, type: 'result', payload },
+        answer.data?.bytes instanceof ArrayBuffer ? [answer.data.bytes] : []);
+    },
+    connect(src) {
+      const frame = document.createElement('iframe');
+      frame.title = 'Document';
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.referrerPolicy = 'no-referrer';
+      frame.src = src;
+      frame.addEventListener('load', () => {
+        const { port1, port2 } = new MessageChannel();
+        this.port = port1;
+        port1.onmessage = ({ data }) => this.receive(data);
+        frame.contentWindow.postMessage({ type: 'slimx.reader.connect', apiVersion: 1, sessionId: this.sessionId }, '*', [port2]);
+      }, { once: true });
+      document.body.append(this.frame = frame);
+    },
+    receive(message) {
+      this.sent.push(message);
+      const { type, payload } = message;
+      if (type === 'request') {
+        const answer = this.answer(payload);
+        if (answer) this.result(payload.requestId, answer);
+      }
+      if (this.scroll === 'host' && type === 'layout') {
+        this.frame.style.height = `${payload.height}px`;
+        this.frame.style.width = `max(100%, ${payload.width}px)`;
+        this.look();
+      }
+      if (this.scroll === 'host' && type === 'reveal') {
+        const { top, height, block } = payload;
+        const lowest = top + height - innerHeight;
+        const nearest = Math.min(top, Math.max(scrollY, lowest));
+        scrollTo(0, block === 'nearest' ? nearest : block === 'center' ? Math.min(top, top - (innerHeight - height) / 2) : top);
+        this.look();
+      }
+    },
+    look() { this.say('viewport', { top: scrollY, height: innerHeight }); },
+  };
+  addEventListener('scroll', () => host.scroll === 'host' && host.look());
+</script>
+<body></body>
