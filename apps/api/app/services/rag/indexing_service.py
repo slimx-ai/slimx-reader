@@ -24,10 +24,12 @@ from app.core.redaction import redact_sensitive
 from app.models.base import utcnow
 from app.models.document import Document, DocumentIndexingStatus, DocumentStatus
 from app.models.indexing_job import IndexingJob
+from app.services.pdf_ocr import OCR_NO_TEXT, OCR_TEXT_SOURCE
 from app.services.rag.base import RagAdapter
 from app.services.rag.contract import IndexResult
 from app.services.rag.errors import RagRequestError, RagUnavailable
 from app.services.rag.factory import describe_rag_status, get_rag_adapter
+from app.services.rag.fake_rag_adapter import FakeRagAdapter
 from app.storage.local_storage import LocalObjectStorage, StorageObjectMissing, get_storage
 
 _IN_FLIGHT = {
@@ -188,7 +190,7 @@ def process_indexing_job(
             session,
             job,
             reason="no_extractable_text",
-            detail="The file may be scanned or image-only; OCR is not supported yet.",
+            detail="The file may be scanned or image-only and no text was recovered.",
         )
         return
     except RagRequestError as exc:
@@ -196,6 +198,10 @@ def process_indexing_job(
         return
     except Exception as exc:  # noqa: BLE001 — any ingest failure is a job failure, not a crash
         _fail(session, job, reason=f"index_failed: {type(exc).__name__}", detail=str(exc))
+        return
+
+    if doc.doc_metadata.get("text_source") == OCR_TEXT_SOURCE and result.chunk_count <= 0:
+        _fail(session, job, reason="no_indexed_ocr_text")
         return
 
     elapsed_ms = int((time.monotonic() - started) * 1000)
@@ -228,7 +234,13 @@ def _ingest(
     metadata: dict[str, object],
     storage: LocalObjectStorage,
 ) -> IndexResult:
-    """Prefer page-aware file ingest; fall back to flat text on 404/422."""
+    """Preserve native file ingest and use the recovered text for OCR documents."""
+    if doc.doc_metadata.get("text_source") == OCR_TEXT_SOURCE:
+        recovered = _read_extracted_text(doc, storage)
+        return adapter.index_document(document_id=doc.id, text=recovered, source_metadata=metadata)
+    if doc.doc_metadata.get(OCR_NO_TEXT) and isinstance(adapter, FakeRagAdapter):
+        # The in-memory adapter decodes file bytes without parsing the PDF.
+        raise _NoExtractableText()
     try:
         return adapter.index_file(
             document_id=doc.id,
@@ -241,6 +253,16 @@ def _ingest(
         if not _file_ingest_unsupported(exc):
             raise
     # File ingest unsupported: fall back to the extracted text.
+    text = _read_extracted_text(doc, storage)
+    result = adapter.index_document(document_id=doc.id, text=text, source_metadata=metadata)
+    result.warnings = [
+        *result.warnings,
+        "degraded: indexed extracted text (page-aware ingest unsupported)",
+    ]
+    return result
+
+
+def _read_extracted_text(doc: Document, storage: LocalObjectStorage) -> str:
     text = ""
     if doc.extracted_text_key:
         try:
@@ -249,12 +271,7 @@ def _ingest(
             text = ""
     if not text.strip():
         raise _NoExtractableText()
-    result = adapter.index_document(document_id=doc.id, text=text, source_metadata=metadata)
-    result.warnings = [
-        *result.warnings,
-        "degraded: indexed extracted text (page-aware ingest unsupported)",
-    ]
-    return result
+    return text
 
 
 def _index_diagnostics(result: IndexResult) -> dict[str, object]:

@@ -48,7 +48,7 @@ const RECOVERY: Partial<Record<DocumentErrorCode, string>> = {
   file_too_large: 'Open an optimized/linearized copy, or raise READER_MAX_DOCUMENT_UPLOAD_MB.',
   unsupported_type: 'Supported types: PDF, DOCX, Markdown, TXT, and code/text files.',
   document_not_found: 'The file may have been removed — go back to the library.',
-  no_extractable_text: 'This may be a scanned/image-only PDF. OCR is planned (see the roadmap).',
+  no_extractable_text: 'This may be a scanned or image-only PDF. Check whether local OCR is available.',
   storage_error: 'The stored file is unavailable — retry in a moment.',
   rag_disabled: 'Enable SlimX-RAG (READER_ENABLE_RAG=true) to index and ask over documents.',
   rag_unavailable: 'Start SlimX-RAG (docker compose -f docker-compose.rag.yml up) then retry.',

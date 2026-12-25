@@ -56,9 +56,10 @@ uploaded → extracting → chunking → embedding → indexing → ready
 (waiting_for_rag when SlimX-RAG is configured but unreachable — auto-heals)
 ```
 
-A document's retrieval-ready terminal status is **`ready`**. If a PDF has no extractable text,
-the job fails with `no_extractable_text` and the UI explains it may be scanned/image-only (OCR
-is future work) — the reader never fabricates an ungrounded answer.
+A document's retrieval-ready terminal status is **`ready`**. When [local OCR](ocr.md) recovers
+text from a scanned PDF, the Reader sends the extracted text to SlimX-RAG for indexing. This
+uses the flat-text path, so it doesn't preserve the original PDF's page and section structure.
+If file ingest is unsupported and no text is available, the job fails with `no_extractable_text`.
 
 ## Retrieval transparency
 

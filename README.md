@@ -171,8 +171,8 @@ Manual dev without Docker (two terminals) is also fine — see
 
 ## Known limitations (v0.1)
 
-- OCR for scanned/image-only PDFs is not included (they surface a clear message, never a
-  fabricated answer).
+- [Local OCR](docs/ocr.md) is optional and off by default. It adds extracted text and indexing for
+  small image-only PDFs when the native tools are available.
 - Word/DOCX files are read via extracted text, not native layout rendering.
 - Annotations are app-level overlays; exporting them back into the PDF itself is future work.
 - Cloud models are optional and **disabled by default**.

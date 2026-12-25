@@ -4,6 +4,7 @@ import hashlib
 
 from sqlmodel import Session
 
+from app.core.config import Settings
 from app.models.base import utcnow
 from app.models.document import Document, DocumentStatus
 from app.services.document_extraction import (
@@ -12,6 +13,7 @@ from app.services.document_extraction import (
     extract_pdf,
     extract_text,
 )
+from app.services.pdf_ocr import OCR_NO_TEXT, OCR_TEXT_SOURCE, recognize_pdf
 from app.storage import object_keys
 from app.storage.local_storage import LocalObjectStorage
 
@@ -24,6 +26,7 @@ def create_document(
     mime_type: str | None,
     data: bytes,
     title: str | None = None,
+    settings: Settings | None = None,
 ) -> Document:
     """Persist an uploaded document: store bytes, best-effort extract text + page count.
 
@@ -43,6 +46,34 @@ def create_document(
         file_size=len(data),
         status=DocumentStatus.UPLOADING,
     )
+    # Best-effort text extraction — a failure here (e.g. scanned PDF) never blocks the upload;
+    # the document still opens and indexing will report a precise reason later. PDFs are parsed
+    # once, in a killable child process, yielding text AND page count (never in-process).
+    # Extract before flushing so SQLite's write lock is not held while OCR runs.
+    if source_type == "pdf":
+        try:
+            extraction = extract_pdf(data)
+            text = extraction.text
+            doc.page_count = extraction.page_count
+            if (
+                settings is not None
+                and settings.enable_ocr
+                and not text.strip()
+                and extraction.page_count is not None
+            ):
+                text = recognize_pdf(data, extraction.page_count, settings)
+                if text.strip():
+                    doc.doc_metadata = {**doc.doc_metadata, "text_source": OCR_TEXT_SOURCE}
+        except DocumentExtractionError as exc:
+            text = ""
+            doc.page_count = exc.page_count
+        if settings is not None and settings.enable_ocr and not text.strip():
+            doc.doc_metadata = {**doc.doc_metadata, OCR_NO_TEXT: True}
+    else:
+        try:
+            _, text = extract_text(filename, mime_type, data)
+        except DocumentExtractionError:
+            text = ""
     session.add(doc)
     session.flush()  # assign doc.id
 
@@ -50,22 +81,6 @@ def create_document(
     storage.put_bytes(original_key, data)
     doc.object_key = original_key
 
-    # Best-effort text extraction — a failure here (e.g. scanned PDF) never blocks the upload;
-    # the document still opens and indexing will report a precise reason later. PDFs are parsed
-    # once, in a killable child process, yielding text AND page count (never in-process).
-    if source_type == "pdf":
-        try:
-            extraction = extract_pdf(data)
-            text = extraction.text
-            doc.page_count = extraction.page_count
-        except DocumentExtractionError as exc:
-            text = ""
-            doc.page_count = exc.page_count
-    else:
-        try:
-            _, text = extract_text(filename, mime_type, data)
-        except DocumentExtractionError:
-            text = ""
     if text.strip():
         text_key = object_keys.document_extracted_text_key(doc.id)
         storage.put_text(text_key, text)
