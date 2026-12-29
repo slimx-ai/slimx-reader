@@ -148,20 +148,29 @@ export class PdfPages {
     return this.column.getBoundingClientRect().bottom;
   }
 
-  setScale(scale: number): void {
+  setScale(scale: number, zoomId?: number): void {
     if (scale === this.scale || !this.wraps.length) return;
     const band = this.view.band();
     const page = this.page;
     const before = this.box(page);
     const share = before.height ? (band.top - before.top) / before.height : 0;
+    const numbers = this.pageNumbers();
+    // Only the host knows where the user moved while this command was in flight.
+    // Include undrawn sheets, which have a sized wrapper but no layout block.
+    const prior = zoomId === undefined ? undefined : numbers.map((n) => this.box(n));
     this.scale = scale;
-    for (const n of this.pageNumbers()) this.applySize(n);
+    for (const n of numbers) this.applySize(n);
     for (const n of [...this.drawings.keys()]) this.drop(n, true);
     const after = this.box(page);
+    const sheets = prior?.map((old, i): [number, number, number, number] => {
+      const current = this.box(numbers[i]);
+      return [old.top, old.height, current.top, current.height];
+    });
     this.view.reveal(
       { top: after.top + share * after.height, height: band.bottom - band.top },
       'start',
       false,
+      zoomId !== undefined && sheets ? { zoomId, sheets } : undefined,
     );
     this.moved();
     this.changed();
@@ -374,7 +383,7 @@ export class PdfPages {
     if (!this.wraps[n]) return;
     this.landing += 1;
     this.kept = n;
-    this.view.reveal(this.box(n), 'start', smooth);
+    this.view.reveal(this.box(n), 'start', smooth, { navigation: true });
     if (this.page !== n) {
       this.page = n;
       this.changed();
@@ -492,7 +501,7 @@ export class PdfPages {
     await this.drawings.get(page)?.textLayer;
     if (token !== this.landing || this.find !== state) return;
     const box = this.wraps[page].querySelector('.pdf-find-box.current')?.getBoundingClientRect();
-    this.view.reveal(box ?? this.box(page), box ? 'center' : 'start', true);
+    this.view.reveal(box ?? this.box(page), box ? 'center' : 'start', true, { navigation: true });
   }
 
   private paintFind(n: number, textLayer: HTMLElement, overlay: HTMLElement): void {

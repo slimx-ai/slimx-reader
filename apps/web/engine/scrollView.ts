@@ -11,7 +11,12 @@ export interface ScrollView {
   /** The visible part, in client pixels. */
   band(): Band;
   /** Move so that a box (in client pixels) is visible. */
-  reveal(box: Pick<Box, 'top' | 'height'>, align: Align, smooth: boolean): void;
+  reveal(
+    box: Pick<Box, 'top' | 'height'>,
+    align: Align,
+    smooth: boolean,
+    cause?: { zoomId: number; sheets: [number, number, number, number][] } | { navigation: true },
+  ): void;
   subscribe(listener: () => void): () => void;
   /** How long a move may take to show, before it is asked for again. */
   readonly settleMs: number;

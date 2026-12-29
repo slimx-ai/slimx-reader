@@ -54,7 +54,7 @@ export function measure(root: HTMLElement, { content, byHost, pages, marks }: Wa
 
 export type LayoutWatch = {
   /** Report a change now. The host has to know a new height before it is asked to scroll there. */
-  flush(): void;
+  flush(zoom?: Layout['zoom']): void;
   stop(): void;
 };
 
@@ -62,16 +62,17 @@ export type LayoutWatch = {
 export function watchLayout(root: HTMLElement, watched: Watched): LayoutWatch {
   let frame = 0;
   let last = '';
-  const look = () => {
+  const look = (zoom?: Layout['zoom']) => {
     frame = 0;
     const layout = measure(root, watched);
     const next = JSON.stringify(layout);
-    if (!layout || next === last) return;
+    if (!layout || (!zoom && next === last)) return;
+    // The zoom travels once even when the visible blocks happen to be identical.
     last = next;
-    watched.report(layout);
+    watched.report(zoom ? { ...layout, zoom } : layout);
   };
   const schedule = () => {
-    frame ||= requestAnimationFrame(look);
+    frame ||= requestAnimationFrame(() => look());
   };
   const sizes = new ResizeObserver(schedule);
   sizes.observe(root);
@@ -81,9 +82,9 @@ export function watchLayout(root: HTMLElement, watched: Watched): LayoutWatch {
   document.addEventListener('scroll', schedule, true);
   schedule();
   return {
-    flush() {
+    flush(zoom) {
       cancelAnimationFrame(frame);
-      look();
+      look(zoom);
     },
     stop() {
       cancelAnimationFrame(frame);

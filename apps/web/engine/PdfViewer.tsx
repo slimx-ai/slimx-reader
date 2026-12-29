@@ -21,7 +21,7 @@ export type PdfView = {
 
 export type PdfViewerHandle = {
   /** A control was used, wherever it is drawn. */
-  control(id: string, value?: string): void;
+  control(id: string, value?: string, zoomId?: number): void;
   /** Bring a mark or a page into view once the document is ready. Null when another request came. */
   focus(target: FocusTarget): Promise<FocusResult | null>;
   pages(): PdfPages | null;
@@ -141,7 +141,7 @@ export const PdfViewer = forwardRef<
     ...(error ?? gap ? { error: (error ?? gap)! } : {}),
   };
 
-  const control = (id: string, value?: string) => {
+  const control = (id: string, value?: string, zoomId?: number) => {
     if (id === 'sidebar') return onSidebar(!sidebarOpen);
     if (id === 'retry') return error ? retry() : void (setGap(null), feed.current?.retry());
     const target = opened.current?.pages;
@@ -154,14 +154,14 @@ export const PdfViewer = forwardRef<
     if (step === null && id !== 'zoom-reset') return;
     const next = step === null ? DEFAULT_SCALE : scale.current + step;
     scale.current = Number(Math.min(ZOOM.max, Math.max(ZOOM.min, next)).toFixed(2));
-    target.setScale(scale.current);
+    target.setScale(scale.current, zoomId);
   };
 
   const latest = useRef({ marks, control });
   latest.current = { marks, control };
 
   useImperativeHandle(ref, () => ({
-    control: (id, value) => latest.current.control(id, value),
+    control: (id, value, zoomId) => latest.current.control(id, value, zoomId),
     pages: () => opened.current?.pages ?? null,
     async focus(target) {
       if (!opened.current) await new Promise<void>((resolve) => waiting.current.push(resolve));

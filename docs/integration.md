@@ -63,7 +63,7 @@ means that the frame shows another page. Close the session then.
 | `marks` | `{ revision, items }`: all saved marks, every time |
 | `viewport` | `{ top, height }`: the part of the frame a person can see, without what your own bar covers |
 | `focus` | `{ token, mark?: { kind, id }, page? }`: bring this into view |
-| `control` | `{ id, value? }`: a person used one of the controls you drew |
+| `control` | `{ id, value?, zoomId? }`: a person used one of the controls you drew |
 | `selection.clear` | `{}`: forget the selection, for example after you saved it |
 | `result` | `{ requestId, ok: true, data }` or `{ requestId, ok: false, message, code?, status? }` |
 
@@ -110,7 +110,7 @@ A **mark** is
 | `layout` | `{ width, height, direction, pane, blocks, marks, revision }`: where pages and marks are now |
 | `selection` | `{ quote, start, end, page?, rects?, box }`, or `{ empty: true, reason?: 'pages' }` |
 | `activate` | `{ marks: [{ kind, id }], box }`: a person clicked saved marks |
-| `reveal` | `{ top, height, block: 'start' \| 'center' \| 'nearest', smooth }`: please scroll your page |
+| `reveal` | `{ top, height, block: 'start' \| 'center' \| 'nearest', smooth, zoomId?, navigation? }`: please scroll your page |
 | `focused` | `{ token, outcome: 'shown' \| 'ambiguous' \| 'unavailable' \| 'no-page', page?, pages? }` |
 | `press`, `key` | A press in the frame, and Escape when the Reader had no use for it |
 | `request` | `{ requestId, action, args }`: something only the host can do |
@@ -132,6 +132,17 @@ If your page scrolls (`scroll: 'host'`), give the frame exactly the height from 
 width, which is `0` for texts because they fit any width. Send `viewport` after every scroll and resize, and
 after `layout`. A `layout` comes before the `reveal` that needs it, so give the frame its new size at once. The
 space bar also comes as a `reveal`, one screen further.
+
+For host-scrolled PDFs a host may number `zoom-in`, `zoom-out` and `zoom-reset` controls with an
+increasing positive safe integer `zoomId`. Only the corresponding zoom restoration echoes that ID.
+Its preceding `layout.zoom` carries `{ zoomId, sheets }` once. In page order, each sheet gives
+`[oldTop, oldHeight, newTop, newHeight]` in frame pixels, including pages without a drawn block.
+If the person moved before the layout arrived, measure the visible place before resizing and
+carry it to the new sheet. A move after layout is already in the new coordinates.
+An unchanged scale produces no restoration. A page jump, search hit or space-bar turn instead sets
+`navigation: true`, even if the destination already fits. Keep the latest user navigation when an
+older zoom restoration arrives. A layout or a change in measured page size alone is not navigation.
+Apply untagged reveals as before. Either side can omit these fields in version 1.
 
 If you draw the bar (`bar: 'host'`), draw every entry of `view.controls`:
 `{ id, kind: 'button' | 'toggle' | 'text' | 'find', label, text?, title?, pressed?, disabled?, value?, status? }`.

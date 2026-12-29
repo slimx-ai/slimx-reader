@@ -1,6 +1,8 @@
 import { revealDelta, type Align, type Band, type Box, type ScrollView } from '@engine';
+import type { ReaderMessages } from './protocol';
 
-type Reveal = { top: number; height: number; block: Align; smooth: boolean };
+type Cause = Parameters<ScrollView['reveal']>[3];
+type Reveal = Omit<ReaderMessages['reveal'], 'documentKey'>;
 
 const EDGE_PX = 28;
 const EDGE_STEP_PX = 60;
@@ -15,7 +17,7 @@ export class HostScroll implements ScrollView {
   private visible: Band = { top: 0, bottom: 800 };
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly ask: (reveal: Reveal) => void) {}
+  constructor(private readonly ask: (reveal: Reveal, zoom?: ReaderMessages['layout']['zoom']) => void) {}
 
   band(): Band {
     return this.visible;
@@ -29,15 +31,17 @@ export class HostScroll implements ScrollView {
     this.listeners.forEach((listener) => listener());
   }
 
-  reveal(box: Pick<Box, 'top' | 'height'>, align: Align, smooth: boolean): void {
+  reveal(box: Pick<Box, 'top' | 'height'>, align: Align, smooth: boolean, cause?: Cause): void {
     if (align === 'nearest' && revealDelta(box, this.visible, align) === 0) return;
-    this.ask({ top: box.top, height: box.height, block: align, smooth });
+    const reveal = { top: box.top, height: box.height, block: align, smooth };
+    if (cause && 'zoomId' in cause) this.ask({ ...reveal, zoomId: cause.zoomId }, cause);
+    else this.ask({ ...reveal, ...cause });
   }
 
   /** One screen on or back. The browser passes every scrolling key to the page around but the space bar. */
   turn(step: 1 | -1): void {
     const height = this.visible.bottom - this.visible.top;
-    this.ask({ top: this.visible.top + step * height * 0.875, height, block: 'start', smooth: true });
+    this.ask({ top: this.visible.top + step * height * 0.875, height, block: 'start', smooth: true, navigation: true });
   }
 
   subscribe(listener: () => void): () => void {

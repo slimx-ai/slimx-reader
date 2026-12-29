@@ -23,7 +23,7 @@ import type { HostSession } from './session';
 
 export type OpenDocumentHandle = {
   viewport(top: number, height: number): void;
-  control(id: string, value?: string): void;
+  control(id: string, value?: string, zoomId?: number): void;
   focus(wanted: HostMessages['focus']): void;
 };
 
@@ -51,8 +51,8 @@ export const OpenDocument = forwardRef<
   const drawing = useRef<LayoutWatch | null>(null);
   const hostScroll = useMemo(() => {
     if (!byHost) return null;
-    return new HostScroll((reveal) => {
-      drawing.current?.flush();
+    return new HostScroll((reveal, zoom) => {
+      drawing.current?.flush(zoom);
       send('reveal', reveal);
     });
   }, [byHost]);
@@ -105,7 +105,7 @@ export const OpenDocument = forwardRef<
 
   useImperativeHandle(ref, () => ({
     viewport: (top, height) => hostScroll?.moved(top, height),
-    control: (id, value) => pdf.current?.control(id, value),
+    control: (id, value, zoomId) => pdf.current?.control(id, value, zoomId),
     async focus({ token, mark, page }) {
       if (kind === 'pdf') {
         const result = await pdf.current!.focus({ mark, page });

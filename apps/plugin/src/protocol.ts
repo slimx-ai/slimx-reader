@@ -49,7 +49,7 @@ export type HostMessages = {
   marks: Keyed & { revision: number; items: Mark[] };
   viewport: Keyed & { top: number; height: number };
   focus: Keyed & { token: string; mark?: MarkRef; page?: number };
-  control: Keyed & { id: string; value?: string };
+  control: Keyed & { id: string; value?: string; zoomId?: number };
   'selection.clear': Keyed;
   result: { requestId: string } & ({ ok: true; data: unknown } | { ok: false; message: string; code?: string; status?: number });
 };
@@ -69,6 +69,7 @@ export type ReaderMessages = {
     worker?: boolean;
   };
   layout: Keyed & {
+    zoom?: { zoomId: number; sheets: [number, number, number, number][] };
     width: number;
     height: number;
     direction: 'ltr' | 'rtl';
@@ -83,7 +84,7 @@ export type ReaderMessages = {
       | { empty: true; reason?: 'pages' }
     );
   activate: Keyed & { marks: MarkRef[]; box: Box };
-  reveal: Keyed & { top: number; height: number; block: Align; smooth: boolean };
+  reveal: Keyed & { top: number; height: number; block: Align; smooth: boolean; zoomId?: number; navigation?: true };
   focused: Keyed & { token: string; outcome: 'shown' | 'ambiguous' | 'unavailable' | 'no-page'; page?: number; pages?: number };
   press: Keyed;
   key: Keyed & { key: 'Escape' };
@@ -164,7 +165,11 @@ const CHECKS: { [T in keyof HostMessages]: (payload: Fields) => boolean } = {
     (payload.mark === undefined || isRef(payload.mark)) &&
     (payload.page === undefined || isNumber(payload.page)) &&
     (payload.mark !== undefined || payload.page !== undefined),
-  control: (payload) => isText(payload.id) && (payload.value === undefined || isText(payload.value)),
+  control: (payload) =>
+    isText(payload.id) &&
+    (payload.value === undefined || isText(payload.value)) &&
+    (payload.zoomId === undefined ||
+      (isCount(payload.zoomId) && payload.zoomId > 0 && isOneOf(['zoom-in', 'zoom-out', 'zoom-reset'], payload.id))),
   'selection.clear': () => true,
   result: (payload) => isText(payload.requestId) && typeof payload.ok === 'boolean' && (payload.ok || isText(payload.message)),
 };

@@ -36,7 +36,7 @@ export function Frame({ session }: { session: HostSession }) {
         case 'focus':
           return open.current?.focus(payload);
         case 'control':
-          return open.current?.control(payload.id, payload.value);
+          return open.current?.control(payload.id, payload.value, payload.zoomId);
         case 'selection.clear':
           return window.getSelection()?.removeAllRanges();
       }

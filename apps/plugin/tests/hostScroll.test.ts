@@ -50,3 +50,16 @@ it('stays while the pointer is in the middle, or moves without a drag', () => {
   vi.advanceTimersByTime(500);
   expect(ask).not.toHaveBeenCalled();
 });
+
+it('keeps the cause on its own reveal even when the coordinates repeat', () => {
+  const box = { top: 200, height: 600 };
+  const zoom = { zoomId: 3, sheets: [] };
+  scroll.reveal(box, 'start', false, zoom);
+  scroll.reveal(box, 'start', false);
+  scroll.reveal(box, 'start', false, { navigation: true });
+  const base = { ...box, block: 'start', smooth: false };
+  expect(ask.mock.calls.map(([packet]) => packet)).toEqual([{ ...base, zoomId: 3 }, base, { ...base, navigation: true }]);
+  expect(ask.mock.calls.map(([, layout]) => layout)).toEqual([zoom, undefined, undefined]);
+  scroll.turn(1);
+  expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ navigation: true }));
+});

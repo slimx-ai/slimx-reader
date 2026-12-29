@@ -351,6 +351,29 @@ test.describe('in a page that scrolls by itself, a person', () => {
     await expect(host.sheet(5).locator('canvas')).toHaveCount(0);
   });
 
+  test('echoes only the zoom that actually restored the page', async ({ host }) => {
+    await host.connect();
+    await host.show({ file: BREAD, scroll: 'host', bar: 'host', preferences: { sidebarOpen: true } });
+    await host.words(PASSAGE, 1);
+    await host.say('control', { id: 'zoom-reset', zoomId: 1 });
+    await host.say('control', { id: 'zoom-in', zoomId: 2 });
+    await host.say('control', { id: 'zoom-out', zoomId: 3 });
+    const numbered = async () => (await host.sent('reveal')).flatMap((p) => p.zoomId === undefined ? [] : [p.zoomId]);
+    await expect.poll(numbered).toEqual([2, 3]);
+    const changes = (await host.sent('layout')).filter((layout) => layout.zoom);
+    expect(changes.map((layout) => layout.zoom.zoomId)).toEqual([2, 3]);
+    expect(changes[0].zoom.sheets).toHaveLength(2);
+    expect(changes[0].zoom.sheets[1].slice(2)).toEqual(changes[1].zoom.sheets[1].slice(0, 2));
+    await host.root.getByRole('button', { name: 'Go to page 2' }).click();
+    await expect.poll(() => host.last('reveal')).toMatchObject({ navigation: true });
+    expect(await host.last('reveal')).not.toHaveProperty('zoomId');
+    const before = (await host.sent('reveal')).length;
+    await host.say('control', { id: 'zoom-in' });
+    await expect.poll(async () => (await host.sent('reveal')).length).toBeGreaterThan(before);
+    expect(await host.last('reveal')).not.toHaveProperty('zoomId');
+    expect(await numbered()).toEqual([2, 3]);
+  });
+
   test('zooms without losing the place, even on the last page', async ({ page, host }) => {
     await host.connect();
     await host.show({ file: LONG, scroll: 'host', bar: 'host' });

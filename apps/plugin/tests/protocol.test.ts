@@ -13,6 +13,13 @@ describe('a message of the host', () => {
     expect(say('marks', { revision: 1, items: [{ ...MARK, start: null, pdf: null, color: null }] })).toHaveProperty('message');
   });
 
+  it('accepts both numbered and legacy zoom commands', () => {
+    for (const id of ['zoom-in', 'zoom-out', 'zoom-reset']) {
+      expect(say('control', { id })).toHaveProperty('message.type', 'control');
+      expect(say('control', { id, zoomId: 4 })).toHaveProperty('message.payload.zoomId', 4);
+    }
+  });
+
   it.each([
     ['another session', { sessionId: 'other' }],
     ['another version', { apiVersion: 2 }],
@@ -29,6 +36,10 @@ describe('a message of the host', () => {
     ['document', { ...PDF, documentKey: 'short' }],
     ['marks', { revision: 1, items: 'all' }],
     ['focus', { token: 't' }],
+    ['control', { id: 'zoom-in', zoomId: 0 }],
+    ['control', { id: 'zoom-out', zoomId: 1.5 }],
+    ['control', { id: 'zoom-reset', zoomId: '2' }],
+    ['control', { id: 'find', zoomId: 1 }],
     ['viewport', { top: Number.NaN, height: 1 }],
     ['result', { requestId: 'r', ok: false }],
   ])('of type %s with a wrong field is dropped whole', (type, payload) => {
